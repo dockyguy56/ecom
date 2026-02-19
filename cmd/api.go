@@ -5,8 +5,12 @@ import (
 	"net/http"
 	"time"
 
+	repo "github.com/dockyguy56/ecom/internal/adapters/postgresql/sqlc"
+	"github.com/dockyguy56/ecom/internal/orders"
+	"github.com/dockyguy56/ecom/internal/products"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
 )
 
 // mount
@@ -24,6 +28,15 @@ func (app *application) mount() http.Handler {
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("all good"))
 	})
+
+	productService := products.NewService(repo.New(app.db))
+	productHandler := products.NewHandler(productService)
+	r.Get("/products", productHandler.ListProducts)
+	r.Get("/products/{id}", productHandler.GetProductById)
+
+	ordersService := orders.NewService(repo.New(app.db), app.db)
+	ordersHandler := orders.NewHandler(ordersService)
+	r.Post("/orders", ordersHandler.PlaceOrder)
 
 	// http.ListenAndServe(":3333", r)
 
@@ -47,8 +60,7 @@ func (app *application) run(h http.Handler) error {
 
 type application struct {
 	config config
-	// logger
-	// dbdriver
+	db     *pgx.Conn
 }
 
 type config struct {
